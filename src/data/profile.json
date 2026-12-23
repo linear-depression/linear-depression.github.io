@@ -1,0 +1,30 @@
+{
+  "name": "Quang Nguyen",
+  "footerName": "linear-depression",
+  "role": "Math & ML notes",
+  "bioHtml": "K59 @ FTU, M.Sc. Statistics @ KU Leuven",
+  "avatar": "images/avatar.jpg",
+  "siteTitle": "linear-depression",
+  "siteDescription": "Noting everything I do when I don't have school",
+  "pointsHtml": [
+    "Currently doing thesis on IRT model extension with VI/ NPE",
+    "Random stuff in my free time"
+  ],
+  "links": [
+    {
+      "label": "GitHub",
+      "href": "https://github.com/linear-depression",
+      "external": true
+    },
+    {
+      "label": "Email",
+      "href": "mailto:hello@example.com",
+      "external": false
+    },
+    {
+      "label": "RSS",
+      "href": "rss.xml",
+      "external": false
+    }
+  ]
+}

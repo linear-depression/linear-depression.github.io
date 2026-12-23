@@ -1,0 +1,154 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config';
+
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+const withBase = (p: string) => `${base}${p.replace(/^\//, '')}`;
+
+const allPosts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+const pinnedProjects = allPosts.filter((p) => p.data.pinned);
+
+function formatShortDate(date: Date): string {
+  const month = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  const year = String(date.getUTCFullYear()).slice(-2);
+  return `${month} '${year}`;
+}
+
+function resolveHref(href: string): string {
+  if (/^(https?:|mailto:)/.test(href)) return href;
+  return withBase(href);
+}
+---
+
+<BaseLayout activeNav="home">
+  <main class="split-layout">
+    <aside class="split-sidebar" aria-label="Profile">
+      <section class="profile-card">
+        <div class="profile-card__top">
+          <div class="profile-avatar">
+            {SITE.avatar ? (
+              <img src={resolveHref(SITE.avatar)} alt={SITE.name} />
+            ) : (
+              <svg
+                width="104"
+                height="104"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-label="Profile picture placeholder"
+              >
+                <circle cx="12" cy="8.5" r="3.6" />
+                <path d="M5 20a7 7 0 0 1 14 0" />
+              </svg>
+            )}
+          </div>
+          <div class="profile-card__identity">
+            <h1 class="profile-card__name">{SITE.name}</h1>
+            {SITE.role && <p class="profile-card__role">{SITE.role}</p>}
+          </div>
+        </div>
+
+        {SITE.bioHtml && <p class="profile-card__bio" set:html={SITE.bioHtml} />}
+
+        {SITE.pointsHtml.length > 0 && (
+          <>
+            <div class="intro-card__divider"></div>
+            <ul class="intro-points">
+              {SITE.pointsHtml.map((pt) => (
+                <li>
+                  <span set:html={pt} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <div class="profile-card__footer">
+          <div class="profile-card__links">
+            {SITE.links.map((link) => (
+              <a
+                href={resolveHref(link.href)}
+                target={link.external ? '_blank' : undefined}
+                rel={link.external ? 'noreferrer' : undefined}
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <div class="split-main">
+      {pinnedProjects.length > 0 && (
+        <section id="pinned" class="section">
+          <div class="section-header">
+            <h2 class="section-title">Pinned Projects</h2>
+          </div>
+
+          <div class="bento-projects">
+            {pinnedProjects.map((post) => (
+              <a href={withBase(`posts/${post.id}/`)} class="project-card">
+                <div>
+                  <div class="project-card__top">
+                    <h3 class="project-card__title">{post.data.title}</h3>
+                    <span class="project-card__arrow">↗</span>
+                  </div>
+                  {post.data.description && (
+                    <p class="project-card__desc">{post.data.description}</p>
+                  )}
+                </div>
+                <div class="project-card__meta">
+                  <span class="badge">{post.data.category}</span>
+                  <span>{post.data.metric ?? formatShortDate(post.data.date)}</span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section id="notes" class="section">
+        <div class="section-header">
+          <h2 class="section-title">Notes</h2>
+          <div class="legend" aria-label="Note status legend">
+            <span><i class="stage-dot stage-dot--complete"></i> complete</span>
+            <span><i class="stage-dot stage-dot--working"></i> working</span>
+          </div>
+        </div>
+
+        <div class="post-list">
+          {allPosts.map((post) => (
+            <a href={withBase(`posts/${post.id}/`)} class="garden-row">
+              <div class="garden-row__left">
+                <span
+                  class:list={[
+                    'stage-dot',
+                    post.data.status === 'working'
+                      ? 'stage-dot--working'
+                      : 'stage-dot--complete',
+                  ]}
+                  title={post.data.status === 'working' ? 'Working note' : 'Complete'}
+                />
+                <span class="garden-row__title">{post.data.title}</span>
+              </div>
+              <div class="garden-row__right">
+                <span>{post.data.category}</span>
+                <span>{formatShortDate(post.data.date)}</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+  </main>
+</BaseLayout>

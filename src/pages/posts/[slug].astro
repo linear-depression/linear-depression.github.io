@@ -1,0 +1,97 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+const withBase = (p: string) => `${base}${p.replace(/^\//, '')}`;
+
+const related = (await getCollection('posts', ({ data, id }) => !data.draft && id !== post.id))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+  .slice(0, 3);
+
+function formatFullDate(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function formatShortDate(date: Date): string {
+  const month = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  const year = String(date.getUTCFullYear()).slice(-2);
+  return `${month} '${year}`;
+}
+---
+
+<BaseLayout
+  title={`${post.data.title} — ${SITE.name}`}
+  description={post.data.description ?? SITE.siteDescription}
+  narrow={true}
+  backHref={withBase('')}
+>
+  <article>
+    <header class="post-header">
+      <h1>{post.data.title}</h1>
+      <div class="post-meta">
+        <span>{formatFullDate(post.data.date)}</span>
+        <span>·</span>
+        <span class="badge">{post.data.category}</span>
+        <span>·</span>
+        <span>{post.data.status === 'working' ? 'working note' : 'complete'}</span>
+        {post.data.repo && (
+          <>
+            <span>·</span>
+            <a href={post.data.repo} target="_blank" rel="noreferrer">code ↗</a>
+          </>
+        )}
+      </div>
+    </header>
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {related.length > 0 && (
+      <section class="linked-notes">
+        <h2 class="section-title" style="margin-bottom: 10px;">More Notes</h2>
+        <div class="post-list">
+          {related.map((item) => (
+            <a href={withBase(`posts/${item.id}/`)} class="garden-row">
+              <div class="garden-row__left">
+                <span
+                  class:list={[
+                    'stage-dot',
+                    item.data.status === 'working'
+                      ? 'stage-dot--working'
+                      : 'stage-dot--complete',
+                  ]}
+                />
+                <span class="garden-row__title">{item.data.title}</span>
+              </div>
+              <div class="garden-row__right">
+                <span>{item.data.category}</span>
+                <span>{formatShortDate(item.data.date)}</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+  </article>
+</BaseLayout>

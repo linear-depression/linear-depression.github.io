@@ -348,9 +348,12 @@ function main() {
     publishedMap.set(slug.toLowerCase(), slug);
   }
 
-  // Clean output directory to avoid stale posts/assets
+  // Clean output directory and Astro's local content cache so removed/drafted posts never linger
   fs.rmSync(CONTENT_DIR, { recursive: true, force: true });
   fs.mkdirSync(CONTENT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(CONTENT_DIR, '.gitkeep'), '', 'utf8');
+  fs.rmSync(path.resolve(process.cwd(), '.astro/data-store.json'), { force: true });
+  fs.rmSync(path.resolve(process.cwd(), 'node_modules/.astro/data-store.json'), { force: true });
 
   let copiedImages = 0;
 

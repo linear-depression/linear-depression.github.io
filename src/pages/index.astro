@@ -127,26 +127,32 @@ function resolveHref(href: string): string {
         </div>
 
         <div class="post-list">
-          {allPosts.map((post) => (
-            <a href={withBase(`posts/${post.id}/`)} class="garden-row">
-              <div class="garden-row__left">
-                <span
-                  class:list={[
-                    'stage-dot',
-                    post.data.status === 'working'
-                      ? 'stage-dot--working'
-                      : 'stage-dot--complete',
-                  ]}
-                  title={post.data.status === 'working' ? 'Working note' : 'Complete'}
-                />
-                <span class="garden-row__title">{post.data.title}</span>
-              </div>
-              <div class="garden-row__right">
-                <span>{post.data.category}</span>
-                <span>{formatShortDate(post.data.date)}</span>
-              </div>
-            </a>
-          ))}
+          {allPosts.length === 0 ? (
+            <p style="margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted);">
+              Notes and project write-ups coming soon.
+            </p>
+          ) : (
+            allPosts.map((post) => (
+              <a href={withBase(`posts/${post.id}/`)} class="garden-row">
+                <div class="garden-row__left">
+                  <span
+                    class:list={[
+                      'stage-dot',
+                      post.data.status === 'working'
+                        ? 'stage-dot--working'
+                        : 'stage-dot--complete',
+                    ]}
+                    title={post.data.status === 'working' ? 'Working note' : 'Complete'}
+                  />
+                  <span class="garden-row__title">{post.data.title}</span>
+                </div>
+                <div class="garden-row__right">
+                  <span>{post.data.category}</span>
+                  <span>{formatShortDate(post.data.date)}</span>
+                </div>
+              </a>
+            ))
+          )}
         </div>
       </section>
     </div>

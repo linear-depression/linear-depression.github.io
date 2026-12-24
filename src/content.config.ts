@@ -15,6 +15,7 @@ const posts = defineCollection({
     pinned: z.boolean().default(false),
     metric: z.string().optional(),
     repo: z.string().url().optional(),
+    ogImage: z.string().optional(),
     draft: z.boolean().default(false),
   }),
 });

@@ -583,6 +583,28 @@ img {
   border: 1px solid var(--border);
 }
 
+.prose .media-figure {
+  margin: 22px 0;
+}
+
+.prose video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.prose .media-figure figcaption {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 .prose blockquote {
   margin: 20px 0;
   padding: 2px 0 2px 16px;

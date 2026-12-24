@@ -3,7 +3,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import remarkObsidianCallouts from './src/plugins/remark-obsidian-callouts.mjs';
 
-const site = process.env.SITE_URL || 'https://example.github.io';
+const site = process.env.SITE_URL || 'https://linear-depression.github.io';
 const base = process.env.BASE_PATH || '/';
 
 export default defineConfig({

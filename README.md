@@ -7,7 +7,7 @@ Minimal, creamy-light / obsidian-dark personal site with plum-violet accents, bu
 1. Write or edit notes inside Obsidian at `/home/lineardepression/vaultge/Blog/` (use `_templates/New Post.md` for frontmatter).
    - Set `draft: true` while writing; flip to `draft: false` when ready to publish.
    - Set `pinned: true` (plus optional `metric: "7 models"`) to feature a project in the top 2-column **Pinned Projects** grid.
-   - Standard Obsidian `$...$` / `$$...$$` math, `> [!definition]` callouts, collapsible `> [!proof]-` blocks, `![[Pasted image ...png]]` embeds, and `[[wikilinks]]` to other published blog posts all convert automatically.
+   - Standard Obsidian `$...$` / `$$...$$` math, `> [!definition]` callouts, collapsible `> [!proof]-` blocks, `![[Pasted image ...png]]` image embeds, `![[clip.mp4]]` / `![[clip.mp4|Optional caption]]` silent looping video embeds, and `[[wikilinks]]` to other published blog posts all convert automatically.
 2. Sync from Obsidian and preview locally:
    ```bash
    npm run sync:dev

@@ -8,8 +8,18 @@ const CONTENT_DIR = path.resolve(process.cwd(), 'src/content/posts');
 const ASSETS_DIR = path.join(CONTENT_DIR, '_assets');
 const PROFILE_OUT = path.resolve(process.cwd(), 'src/data/profile.json');
 const PUBLIC_IMAGES_DIR = path.resolve(process.cwd(), 'public/images');
+const PUBLIC_MEDIA_DIR = path.resolve(process.cwd(), 'public/media');
+const PUBLIC_OG_DIR = path.resolve(process.cwd(), 'public/og');
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.avif']);
+const OG_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.m4v']);
+const VIDEO_MIME = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+};
 const ALLOWED_CATEGORIES = new Set(['math', 'benchmark', 'training', 'eval', 'project', 'note']);
 
 function slugify(str) {
@@ -45,7 +55,7 @@ function buildVaultFileIndex(dir, index = new Map()) {
       buildVaultFileIndex(full, index);
     } else if (entry.isFile()) {
       const ext = path.extname(entry.name).toLowerCase();
-      if (IMAGE_EXTS.has(ext)) {
+      if (IMAGE_EXTS.has(ext) || VIDEO_EXTS.has(ext)) {
         const key = entry.name.toLowerCase();
         if (!index.has(key)) index.set(key, full);
       }
@@ -339,6 +349,7 @@ function main() {
       noteDir: path.dirname(filePath),
       stem,
       slug,
+      rawImage: typeof fm.image === 'string' ? fm.image.trim() : '',
       frontmatter: cleanFm,
       content: parsed.content,
     });
@@ -348,18 +359,23 @@ function main() {
     publishedMap.set(slug.toLowerCase(), slug);
   }
 
-  // Clean output directory and Astro's local content cache so removed/drafted posts never linger
+  // Clean output directories and Astro's local content cache so removed/drafted posts never linger
   fs.rmSync(CONTENT_DIR, { recursive: true, force: true });
   fs.mkdirSync(CONTENT_DIR, { recursive: true });
   fs.writeFileSync(path.join(CONTENT_DIR, '.gitkeep'), '', 'utf8');
+  fs.rmSync(PUBLIC_MEDIA_DIR, { recursive: true, force: true });
+  fs.rmSync(PUBLIC_OG_DIR, { recursive: true, force: true });
   fs.rmSync(path.resolve(process.cwd(), '.astro/data-store.json'), { force: true });
   fs.rmSync(path.resolve(process.cwd(), 'node_modules/.astro/data-store.json'), { force: true });
 
   let copiedImages = 0;
+  let copiedVideos = 0;
 
   // Pass 2: transform embeds, wikilinks, and write clean Astro Markdown
   for (const post of posts) {
     const postAssetDir = path.join(ASSETS_DIR, post.slug);
+    const postMediaDir = path.join(PUBLIC_MEDIA_DIR, post.slug);
+    let firstRasterImageSrc = '';
 
     const copyAsset = (srcPath) => {
       fs.mkdirSync(postAssetDir, { recursive: true });
@@ -369,13 +385,47 @@ function main() {
       const destPath = path.join(postAssetDir, destName);
       fs.copyFileSync(srcPath, destPath);
       copiedImages += 1;
+      if (!firstRasterImageSrc && OG_IMAGE_EXTS.has(ext)) {
+        firstRasterImageSrc = srcPath;
+      }
       return `./_assets/${post.slug}/${destName}`;
     };
 
+    const copyVideo = (srcPath) => {
+      fs.mkdirSync(postMediaDir, { recursive: true });
+      const ext = path.extname(srcPath).toLowerCase();
+      const base = slugify(path.basename(srcPath, ext));
+      const destName = `${base}${ext}`;
+      const destPath = path.join(postMediaDir, destName);
+      fs.copyFileSync(srcPath, destPath);
+      copiedVideos += 1;
+      return {
+        src: `../../media/${post.slug}/${destName}`,
+        mime: VIDEO_MIME[ext] || 'video/mp4',
+      };
+    };
+
+    const renderVideoHtml = (src, mime, captionText) => {
+      const caption =
+        captionText && !/^\d+(x\d+)?$/.test(captionText.trim())
+          ? `<figcaption>${escapeHtml(captionText.trim())}</figcaption>`
+          : '';
+      return `\n\n<figure class="media-figure"><video autoplay loop muted playsinline controls preload="metadata"><source src="${src}" type="${mime}" /></video>${caption}</figure>\n\n`;
+    };
+
     const transformed = transformOutsideCodeBlocks(post.content, (chunk) => {
-      // 1. Obsidian image embeds: ![[image.png]] or ![[image.png|alt or 400]]
+      // 1. Obsidian media embeds: ![[image.png]] / ![[clip.mp4|Caption]]
       let out = chunk.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (full, target, meta) => {
         const ext = path.extname(target.trim()).toLowerCase();
+        if (VIDEO_EXTS.has(ext)) {
+          const resolved = resolveImage(target, post.noteDir, vaultImageIndex);
+          if (!resolved) {
+            console.warn(`  [warn] Video not found for "${post.stem}": ${target}`);
+            return full;
+          }
+          const { src, mime } = copyVideo(resolved);
+          return renderVideoHtml(src, mime, meta || '');
+        }
         if (!IMAGE_EXTS.has(ext)) {
           return meta?.trim() || target.trim();
         }
@@ -389,13 +439,22 @@ function main() {
         return `![${alt}](${relUrl})`;
       });
 
-      // 2. Standard local Markdown images: ![alt](local-image.png)
+      // 2. Standard local Markdown media: ![alt](local-image.png) or ![caption](clip.mp4)
       out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (full, alt, rawUrl) => {
         const cleanUrl = rawUrl.trim().replace(/^<|>$/g, '');
         if (/^(https?:|data:|\/)/i.test(cleanUrl) || cleanUrl.startsWith('./_assets/')) {
           return full;
         }
         const ext = path.extname(cleanUrl.split('?')[0]).toLowerCase();
+        if (VIDEO_EXTS.has(ext)) {
+          const resolved = resolveImage(cleanUrl, post.noteDir, vaultImageIndex);
+          if (!resolved) {
+            console.warn(`  [warn] Video not found for "${post.stem}": ${cleanUrl}`);
+            return full;
+          }
+          const { src, mime } = copyVideo(resolved);
+          return renderVideoHtml(src, mime, alt || '');
+        }
         if (!IMAGE_EXTS.has(ext)) return full;
         const resolved = resolveImage(cleanUrl, post.noteDir, vaultImageIndex);
         if (!resolved) {
@@ -420,12 +479,40 @@ function main() {
       return out;
     });
 
-    const output = matter.stringify(transformed.trimStart(), post.frontmatter);
+    // Pick social preview image (explicit frontmatter `image:` or first raster image in post)
+    let ogImage = '';
+    if (post.rawImage) {
+      if (/^https?:\/\//i.test(post.rawImage)) {
+        ogImage = post.rawImage;
+      } else {
+        const resolvedOg = resolveImage(post.rawImage, post.noteDir, vaultImageIndex);
+        if (resolvedOg) {
+          fs.mkdirSync(PUBLIC_OG_DIR, { recursive: true });
+          const ext = path.extname(resolvedOg).toLowerCase();
+          const destName = `${post.slug}${ext}`;
+          fs.copyFileSync(resolvedOg, path.join(PUBLIC_OG_DIR, destName));
+          ogImage = `og/${destName}`;
+        }
+      }
+    } else if (firstRasterImageSrc) {
+      fs.mkdirSync(PUBLIC_OG_DIR, { recursive: true });
+      const ext = path.extname(firstRasterImageSrc).toLowerCase();
+      const destName = `${post.slug}${ext}`;
+      fs.copyFileSync(firstRasterImageSrc, path.join(PUBLIC_OG_DIR, destName));
+      ogImage = `og/${destName}`;
+    }
+
+    const finalFrontmatter = {
+      ...post.frontmatter,
+      ...(ogImage ? { ogImage } : {}),
+    };
+
+    const output = matter.stringify(transformed.trimStart(), finalFrontmatter);
     fs.writeFileSync(path.join(CONTENT_DIR, `${post.slug}.md`), output, 'utf8');
   }
 
   console.log(
-    `Synced ${syncedProfile ? 'profile + ' : ''}${posts.length} post(s) and ${copiedImages} image(s) from ${BLOG_DIR}`
+    `Synced ${syncedProfile ? 'profile + ' : ''}${posts.length} post(s), ${copiedImages} image(s), and ${copiedVideos} video(s) from ${BLOG_DIR}`
   );
 }
 
